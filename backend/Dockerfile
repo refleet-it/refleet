@@ -1,7 +1,7 @@
-FROM composer:2.11.0@sha256:278dfc7bd35169965d03f87194816f43bf4e6b6ea61707c2114e52ad12fe24ce AS composer
+FROM composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
 
 # === Extension Builder ===
-FROM dunglas/frankenphp:1.13.4-php8@sha256:6f86f003f1478bafa7befe6ec26db5575e703882171f785189de1e222df0e38e AS ext-builder
+FROM dunglas/frankenphp:1.14.0-php8@sha256:36b5ff13ee2be31da01b095c2bdcd348040aed1b638148f4ca1ca97ff1ab927b AS ext-builder
 
 RUN apt-get update && apt-get install -y \
     libzip-dev libicu-dev libpq-dev \
@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # === Base (runtime only) ===
-FROM dunglas/frankenphp:1.13.4-php8@sha256:6f86f003f1478bafa7befe6ec26db5575e703882171f785189de1e222df0e38e AS base-common
+FROM dunglas/frankenphp:1.14.0-php8@sha256:36b5ff13ee2be31da01b095c2bdcd348040aed1b638148f4ca1ca97ff1ab927b AS base-common
 
 COPY --from=composer /usr/bin/composer /usr/bin/composer
 COPY --from=ext-builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
