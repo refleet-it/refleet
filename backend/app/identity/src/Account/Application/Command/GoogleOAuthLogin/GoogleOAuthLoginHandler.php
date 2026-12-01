@@ -114,7 +114,7 @@ final readonly class GoogleOAuthLoginHandler
 
         if ($this->mergingPolicy->shouldAutoVerifyOnOAuthMerge($account, OAuthProvider::GOOGLE)) {
             $this->logger->info('Auto-verifying account via Google OAuth: '.$command->email);
-            $account->verifyEmail();
+            $account->verifyEmailThroughProvider();
         }
 
         $this->repository->save($account);

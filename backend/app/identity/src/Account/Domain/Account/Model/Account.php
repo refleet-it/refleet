@@ -152,6 +152,17 @@ class Account extends AggregateRoot
         $this->updateVersion();
     }
 
+    /**
+     * A provider confirming the address proves who owns it now, not who chose the password
+     * set while it was still unconfirmed — anyone could have registered it. Keeping that
+     * password would hand the account to whoever typed the address in first.
+     */
+    public function verifyEmailThroughProvider(): void
+    {
+        $this->passwordHash = self::unusablePasswordHash()->asString();
+        $this->verifyEmail();
+    }
+
     public function requestEmailVerification(): EmailVerificationToken
     {
         $this->emailVerificationTokens->clear();
@@ -377,14 +388,10 @@ class Account extends AggregateRoot
         RoleEnum $role = RoleEnum::USER,
         bool $marketingConsent = false,
     ): self {
-        // For OAuth accounts, we don't need email verification
-        // We also generate a random password hash that cannot be used for login
-        $randomPasswordHash = HashedPassword::fromString(\bin2hex(\random_bytes(self::TOKEN_RANDOM_BYTES)));
-
         $account = new self(
             $id,
             $email,
-            $randomPasswordHash,
+            self::unusablePasswordHash(),
             $role,
             AccountStatusEnum::ACTIVE,
             $marketingConsent,
@@ -394,6 +401,12 @@ class Account extends AggregateRoot
         $account->recordThat(new AccountCreated($id, $email->asString()));
 
         return $account;
+    }
+
+    // Random hex is not in any hash format a password verifier accepts, so nothing signs in with it.
+    private static function unusablePasswordHash(): HashedPassword
+    {
+        return HashedPassword::fromString(\bin2hex(\random_bytes(self::TOKEN_RANDOM_BYTES)));
     }
 
     private function updateVersion(): void

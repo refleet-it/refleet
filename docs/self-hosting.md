@@ -97,6 +97,16 @@ Two things worth knowing before you point your colleagues at it:
 On a closed instance (`ALLOW_SIGNUP` unset or false) single sign-on does not create accounts at
 all: invite the address first, and the provider then takes over from the invitation.
 
+When the provider already decides who may authenticate — Dex admitting a few groups, a
+Keycloak realm for one team — set `OIDC_ALLOW_SIGNUP=true` instead. The first single sign-in
+then creates the account, while email registration and Google stay as closed as `ALLOW_SIGNUP`
+leaves them. Whoever the provider lets through gets an account, so only turn it on for an
+issuer you would hand the guest list to.
+
+A provider that confirms an address also takes it over from anyone who registered it with a
+password and never verified it: that password is discarded, because whoever set it never
+proved they own the address.
+
 ### Dex in particular
 
 Dex is the common case for putting SSO in front of several internal tools at once, and its

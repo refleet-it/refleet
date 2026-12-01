@@ -37,6 +37,11 @@ final readonly class OidcLoginHandler
         // address is real, not that its owner was invited to this instance.
         #[Autowire('%env(bool:ALLOW_SIGNUP)%')]
         private bool $allowSignup,
+        // The operator's own issuer already decides who may authenticate at all — Dex's group
+        // filter, a Keycloak realm — so it can be trusted to mint accounts on an instance that
+        // keeps email registration and Google closed.
+        #[Autowire('%env(bool:OIDC_ALLOW_SIGNUP)%')]
+        private bool $oidcAllowSignup,
     ) {
     }
 
@@ -92,7 +97,7 @@ final readonly class OidcLoginHandler
 
     private function createAccount(OidcLoginCommand $command): Account
     {
-        if (!$this->allowSignup) {
+        if (!$this->allowSignup && !$this->oidcAllowSignup) {
             $this->logger->warning('Refused to create an account from OIDC, sign-up is closed on this instance: '.$command->email);
 
             throw new SelfRegistrationNotAllowedException();
@@ -135,7 +140,7 @@ final readonly class OidcLoginHandler
 
         if ($this->mergingPolicy->shouldAutoVerifyOnOAuthMerge($account, OAuthProvider::OIDC)) {
             $this->logger->info('Auto-verifying the email address on OIDC sign-in: '.$command->email);
-            $account->verifyEmail();
+            $account->verifyEmailThroughProvider();
         }
 
         $this->repository->save($account);
