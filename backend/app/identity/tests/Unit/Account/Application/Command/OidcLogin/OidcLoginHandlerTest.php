@@ -153,6 +153,7 @@ final class OidcLoginHandlerTest extends TestCase
         $account = AccountFactory::new([
             'status' => AccountStatusEnum::PENDING_EMAIL_VERIFICATION,
         ])->withoutPersisting()->create();
+        $unverifiedPasswordHash = $account->passwordHash();
 
         $command = new OidcLoginCommand(email: $account->email(), subject: 'dex-subject-3');
 
@@ -186,6 +187,41 @@ final class OidcLoginHandlerTest extends TestCase
         Assert::assertTrue($account->hasOAuthProvider(OAuthProvider::OIDC));
         Assert::assertTrue($account->hasOAuthIdentity(OAuthProvider::OIDC, 'dex-subject-3'));
         Assert::assertTrue($account->status()->isActive());
+        // Whoever registered the address never proved they own it, so their password must not
+        // become a way into the account the issuer just confirmed.
+        Assert::assertNotSame($unverifiedPasswordHash, $account->passwordHash());
+    }
+
+    #[Test]
+    public function keeps_the_password_of_an_active_account_it_links(): void
+    {
+        // Arrange
+        $account = AccountFactory::new(['status' => AccountStatusEnum::ACTIVE])->withoutPersisting()->create();
+        $passwordHash = $account->passwordHash();
+
+        $command = new OidcLoginCommand(email: $account->email(), subject: 'dex-subject-10');
+
+        $this->accounts
+            ->expects($this->once())
+            ->method('findByOAuthIdentity')
+            ->willReturn(null);
+
+        $this->accounts
+            ->expects($this->once())
+            ->method('findByEmail')
+            ->willReturn($account);
+
+        $this->tokenGenerator
+            ->expects($this->once())
+            ->method('generate')
+            ->willReturn('jwt-active-account');
+
+        // Act
+        ($this->handler)($command);
+
+        // Assert
+        Assert::assertTrue($account->hasOAuthIdentity(OAuthProvider::OIDC, 'dex-subject-10'));
+        Assert::assertSame($passwordHash, $account->passwordHash());
     }
 
     #[Test]
@@ -390,6 +426,43 @@ final class OidcLoginHandlerTest extends TestCase
         Assert::assertNotSame('', $result->refreshToken);
     }
 
+    #[Test]
+    public function creates_an_account_on_a_closed_instance_when_oidc_sign_up_is_open(): void
+    {
+        // Arrange
+        $command = new OidcLoginCommand(email: 'sso.only@example.com', subject: 'dex-subject-11');
+
+        $this->accounts
+            ->expects($this->once())
+            ->method('findByOAuthIdentity')
+            ->willReturn(null);
+
+        $this->accounts
+            ->expects($this->once())
+            ->method('findByEmail')
+            ->willReturn(null);
+
+        $this->accounts
+            ->expects($this->once())
+            ->method('save')
+            ->willReturnCallback(static function (Account $account): void {
+                Assert::assertSame('sso.only@example.com', $account->email());
+                Assert::assertTrue($account->isActive());
+                Assert::assertTrue($account->hasOAuthIdentity(OAuthProvider::OIDC, 'dex-subject-11'));
+            });
+
+        $this->tokenGenerator
+            ->expects($this->once())
+            ->method('generate')
+            ->willReturn('jwt-oidc-sign-up');
+
+        // Act
+        $result = ($this->handlerWith(allowSignup: false, oidcAllowSignup: true))($command);
+
+        // Assert
+        Assert::assertSame('jwt-oidc-sign-up', $result->jwtToken);
+    }
+
     #[\Override]
     protected function setUp(): void
     {
@@ -400,7 +473,7 @@ final class OidcLoginHandlerTest extends TestCase
         $this->handler = $this->handlerWith(allowSignup: true);
     }
 
-    private function handlerWith(bool $allowSignup): OidcLoginHandler
+    private function handlerWith(bool $allowSignup, bool $oidcAllowSignup = false): OidcLoginHandler
     {
         return new OidcLoginHandler(
             $this->accounts,
@@ -409,6 +482,7 @@ final class OidcLoginHandlerTest extends TestCase
             new AccountMergingPolicy(),
             $this->logger,
             $allowSignup,
+            $oidcAllowSignup,
         );
     }
 }

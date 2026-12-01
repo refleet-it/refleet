@@ -102,6 +102,7 @@ final class GoogleOAuthLoginHandlerTest extends TestCase
         $account = AccountFactory::new([
             'status' => AccountStatusEnum::PENDING_EMAIL_VERIFICATION,
         ])->withoutPersisting()->create();
+        $unverifiedPasswordHash = $account->passwordHash();
 
         $command = new GoogleOAuthLoginCommand(
             email: $account->email(),
@@ -134,6 +135,7 @@ final class GoogleOAuthLoginHandlerTest extends TestCase
         Assert::assertSame('jwt-merged-account', $result->jwtToken);
         Assert::assertTrue($account->hasOAuthProvider(OAuthProvider::GOOGLE));
         Assert::assertTrue($account->status()->isActive());
+        Assert::assertNotSame($unverifiedPasswordHash, $account->passwordHash());
         Assert::assertNotSame('', $result->refreshToken);
     }
 

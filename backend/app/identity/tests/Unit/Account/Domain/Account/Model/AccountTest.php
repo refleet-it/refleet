@@ -62,6 +62,28 @@ final class AccountTest extends TestCase
     }
 
     #[Test]
+    public function verifying_by_email_keeps_the_password(): void
+    {
+        $account = $this->createAccount();
+
+        $account->verifyEmail();
+
+        Assert::assertTrue($account->isActive());
+        Assert::assertSame('hashed_password_123', $account->passwordHash());
+    }
+
+    #[Test]
+    public function verifying_through_a_provider_discards_the_password_set_before_verification(): void
+    {
+        $account = $this->createAccount();
+
+        $account->verifyEmailThroughProvider();
+
+        Assert::assertTrue($account->isActive());
+        Assert::assertNotSame('hashed_password_123', $account->passwordHash());
+    }
+
+    #[Test]
     public function generates_refresh_token_and_clears_old_ones(): void
     {
         $account = $this->createAccount();
