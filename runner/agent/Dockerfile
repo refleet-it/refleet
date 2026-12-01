@@ -3,11 +3,14 @@
 # Bakes in every agent CLI this runner knows how to auto-detect (currently claude,
 # kiro-cli) — `refleet run` decides at startup which of them to actually
 # register as Runners based on what's really usable (see src/detect.ts).
-FROM node:26-alpine
+# Debian rather than Alpine: the Kiro installer refuses anything without glibc 2.26+.
+FROM node:26-trixie-slim
 
-# bash and curl are only needed by the Kiro installer below; git is the one runtime
+# bash, curl and unzip are only needed by the Kiro installer below; git is the one runtime
 # dependency the fleet loop has (GitLab is talked to over its REST API from Node).
-RUN apk add --no-cache bash git curl \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash git curl ca-certificates unzip \
+    && rm -rf /var/lib/apt/lists/* \
     && npm install -g @anthropic-ai/claude-code \
     # Kiro CLI ships its own installer (https://kiro.dev/docs/cli/), not an npm
     # package; it installs to ~/.local/bin by default, which is root's home during
@@ -18,7 +21,7 @@ RUN apk add --no-cache bash git curl \
     && curl -fsSL https://cli.kiro.dev/install | bash \
     && mv "$HOME/.local/bin/kiro-cli" /usr/local/bin/kiro-cli
 
-RUN addgroup -S runner && adduser -S runner -G runner
+RUN groupadd --system runner && useradd --system --gid runner --create-home runner
 
 # No runtime dependencies (only typescript/@types/node as devDependencies to compile),
 # so node_modules is dropped entirely after tsc runs.
