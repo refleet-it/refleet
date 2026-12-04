@@ -91,7 +91,8 @@ Two things worth knowing before you point your colleagues at it:
   hands upstream does not carry the previous owner's account with it, which is the point.
 - **Single sign-on fills one organisation.** The first account it creates is asked to set up
   an organisation and owns it; every account it creates after that joins that organisation as a
-  member. Group claims are not mapped to roles or organisations yet.
+  member. Accounts older than that rule are picked up on their owner's next single sign-in. Group
+  claims are not mapped to roles or organisations yet.
 
 On a closed instance (`ALLOW_SIGNUP` unset or false) single sign-on does not create accounts at
 all: invite the address first, and the provider then takes over from the invitation.
