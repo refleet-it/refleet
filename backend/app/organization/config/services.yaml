@@ -3,8 +3,6 @@
 # self-managed GitLab to connect one through OAuth rather than a pasted token.
 parameters:
     env(GITLAB_OAUTH_BASE_URL): 'https://gitlab.com'
-    # Empty: a single sign-in creates an account outside any organization, as before.
-    env(OIDC_ORGANIZATION_ID): ''
 
 services:
     _defaults:

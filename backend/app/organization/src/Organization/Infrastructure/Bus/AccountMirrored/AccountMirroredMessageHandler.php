@@ -8,10 +8,7 @@ use App\Organization\Organization\Domain\Employee\Enum\RoleEnum;
 use App\Organization\Organization\Domain\Employee\Model\Employee;
 use App\Organization\Organization\Domain\Employee\Repository\EmployeeRepositoryInterface;
 use App\Organization\Organization\Domain\Employee\ValueObject\AccountId;
-use App\Organization\Organization\Domain\Organization\Exception\OrganizationNotFoundException;
 use App\Organization\Organization\Domain\Organization\Repository\OrganizationRepositoryInterface;
-use App\Organization\Organization\Domain\Organization\ValueObject\OrganizationId;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 #[AsMessageHandler]
@@ -20,45 +17,44 @@ final readonly class AccountMirroredMessageHandler
     public function __construct(
         private EmployeeRepositoryInterface $employeeRepository,
         private OrganizationRepositoryInterface $organizationRepository,
-        // The issuer already decides who may sign in, so everyone it lets through is on the
-        // one team the instance runs for, not the founder of an organization of their own.
-        #[Autowire('%env(OIDC_ORGANIZATION_ID)%')]
-        private string $oidcOrganizationId,
     ) {
     }
 
-    /**
-     * @throws OrganizationNotFoundException
-     */
     public function __invoke(AccountMirroredMessage $message): void
     {
         $accountId = AccountId::fromString($message->accountId);
+        $employee = $this->employeeRepository->findByAccountId($accountId);
 
-        if (null !== $this->employeeRepository->findByAccountId($accountId)) {
+        if (null !== $employee && !$message->isFromSingleSignOn()) {
             return;
         }
 
-        $employee = Employee::mirror($accountId, $message->email);
+        // An employee can already exist here: whoever creates an organization before this
+        // message arrives is mirrored on the spot, as the first single sign-on account may be.
+        $employee ??= Employee::mirror($accountId, $message->email);
 
-        if ($message->isFromSingleSignOn() && '' !== $this->oidcOrganizationId) {
-            $employee->joinOrganization($this->oidcOrganization(), RoleEnum::USER);
+        if ($message->isFromSingleSignOn()) {
+            $employee->markAsSingleSignOn();
+            $this->joinSingleSignOnOrganization($employee);
         }
 
         $this->employeeRepository->save($employee);
     }
 
     /**
-     * @throws OrganizationNotFoundException
+     * The issuer already decides who may sign in, so everyone it lets through is on the team
+     * the first of them set up, not the founder of an organization of their own.
      */
-    private function oidcOrganization(): OrganizationId
+    private function joinSingleSignOnOrganization(Employee $employee): void
     {
-        $organizationId = OrganizationId::fromString($this->oidcOrganizationId);
-
-        // Fails the message rather than seat someone in an organization that does not exist.
-        if (null === $this->organizationRepository->findById($organizationId)) {
-            throw new OrganizationNotFoundException();
+        if ($employee->isInOrganization()) {
+            return;
         }
 
-        return $organizationId;
+        $organization = $this->organizationRepository->findSingleSignOnOrganization();
+
+        if (null !== $organization) {
+            $employee->joinOrganization($organization->id(), RoleEnum::USER);
+        }
     }
 }

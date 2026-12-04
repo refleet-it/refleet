@@ -89,11 +89,9 @@ Two things worth knowing before you point your colleagues at it:
   sign-in attaches the provider to it rather than creating a second one — and a later change of
   address at the provider does not strand them. The flip side is that an address which changes
   hands upstream does not carry the previous owner's account with it, which is the point.
-- **Signing in is not the same as being in an organisation.** A brand-new SSO account belongs
-  to no organisation and the application will say so on its first request, so somebody still
-  has to invite that person into one — unless `OIDC_ORGANIZATION_ID` names the organisation
-  every SSO account joins, as a member, the moment it is created. Group claims are not mapped
-  to roles or organisations yet.
+- **Single sign-on fills one organisation.** The first account it creates is asked to set up
+  an organisation and owns it; every account it creates after that joins that organisation as a
+  member. Group claims are not mapped to roles or organisations yet.
 
 On a closed instance (`ALLOW_SIGNUP` unset or false) single sign-on does not create accounts at
 all: invite the address first, and the provider then takes over from the invitation.
@@ -102,9 +100,7 @@ When the provider already decides who may authenticate — Dex admitting a few g
 Keycloak realm for one team — set `OIDC_ALLOW_SIGNUP=true` instead. The first single sign-in
 then creates the account, while email registration and Google stay as closed as `ALLOW_SIGNUP`
 leaves them. Whoever the provider lets through gets an account, so only turn it on for an
-issuer you would hand the guest list to. Pair it with `OIDC_ORGANIZATION_ID` so they all land
-in one team rather than each founding their own: create that organisation first, signed in as
-whoever should own it, and take its id from `GET /api/organizations/me`.
+issuer you would hand the guest list to.
 
 A provider that confirms an address also takes it over from anyone who registered it with a
 password and never verified it: that password is discarded, because whoever set it never
