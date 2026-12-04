@@ -37,6 +37,9 @@ class Employee extends AggregateRoot
     #[ORM\Column(name: 'joined_organization_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $joinedOrganizationAt = null;
 
+    #[ORM\Column(name: 'single_sign_on', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $singleSignOn = false;
+
     private function __construct(AccountId $accountId, string $email)
     {
         $this->accountId = $accountId->asString();
@@ -58,6 +61,11 @@ class Employee extends AggregateRoot
         $this->organizationId = $organizationId->asString();
         $this->role = $role;
         $this->joinedOrganizationAt = new \DateTimeImmutable();
+    }
+
+    public function markAsSingleSignOn(): void
+    {
+        $this->singleSignOn = true;
     }
 
     public function changeRole(RoleEnum $role): void
@@ -83,6 +91,11 @@ class Employee extends AggregateRoot
         $this->email = $normalizedEmail;
 
         return true;
+    }
+
+    public function isSingleSignOn(): bool
+    {
+        return $this->singleSignOn;
     }
 
     public function isInOrganization(): bool

@@ -8,7 +8,6 @@ use App\Organization\Organization\Domain\Employee\Enum\RoleEnum;
 use App\Organization\Organization\Domain\Employee\Model\Employee;
 use App\Organization\Organization\Domain\Employee\Repository\EmployeeRepositoryInterface;
 use App\Organization\Organization\Domain\Employee\ValueObject\AccountId;
-use App\Organization\Organization\Domain\Organization\Exception\OrganizationNotFoundException;
 use App\Organization\Organization\Domain\Organization\Model\Organization;
 use App\Organization\Organization\Domain\Organization\Repository\OrganizationRepositoryInterface;
 use App\Organization\Organization\Domain\Organization\ValueObject\OrganizationId;
@@ -17,35 +16,26 @@ use App\Organization\Organization\Infrastructure\Bus\AccountMirrored\AccountMirr
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(AccountMirroredMessageHandler::class)]
 final class AccountMirroredMessageHandlerTest extends TestCase
 {
-    private const string OIDC_ORGANIZATION_ID = '550e8400-e29b-41d4-a716-446655440900';
+    private EmployeeRepositoryInterface&Stub $employeeRepository;
 
-    private EmployeeRepositoryInterface&MockObject $repository;
-
-    private OrganizationRepositoryInterface&MockObject $organizationRepository;
+    private OrganizationRepositoryInterface&Stub $organizationRepository;
 
     private AccountMirroredMessageHandler $handler;
+
+    private ?Employee $savedEmployee = null;
 
     #[Test]
     public function mirrors_a_newly_created_account(): void
     {
         // Arrange
         $accountId = AccountId::generate();
-
-        $this->repository->method('findByAccountId')->willReturn(null);
-
-        $savedEmployee = null;
-        $this->repository
-            ->expects($this->once())
-            ->method('save')
-            ->willReturnCallback(static function (Employee $employee) use (&$savedEmployee): void {
-                $savedEmployee = $employee;
-            });
+        $this->employeeRepository->method('findByAccountId')->willReturn(null);
 
         // Act
         ($this->handler)(new AccountMirroredMessage(
@@ -54,9 +44,11 @@ final class AccountMirroredMessageHandlerTest extends TestCase
         ));
 
         // Assert
-        Assert::assertNotNull($savedEmployee);
-        Assert::assertSame($accountId->asString(), $savedEmployee->accountId()->asString());
-        Assert::assertSame('mixed.case@example.com', $savedEmployee->email());
+        Assert::assertNotNull($this->savedEmployee);
+        Assert::assertSame($accountId->asString(), $this->savedEmployee->accountId()->asString());
+        Assert::assertSame('mixed.case@example.com', $this->savedEmployee->email());
+        Assert::assertFalse($this->savedEmployee->isSingleSignOn());
+        Assert::assertFalse($this->savedEmployee->isInOrganization());
     }
 
     #[Test]
@@ -64,93 +56,27 @@ final class AccountMirroredMessageHandlerTest extends TestCase
     {
         // Arrange
         $accountId = AccountId::generate();
-        $this->repository->method('findByAccountId')->willReturn(Employee::mirror($accountId, 'already@example.com'));
-
-        $this->repository->expects($this->never())->method('save');
+        $this->employeeRepository->method('findByAccountId')->willReturn(Employee::mirror($accountId, 'already@example.com'));
 
         // Act
         ($this->handler)(new AccountMirroredMessage(
             accountId: $accountId->asString(),
             email: 'already@example.com',
         ));
+
+        // Assert
+        Assert::assertNull($this->savedEmployee);
     }
 
     #[Test]
-    public function seats_a_single_sign_on_account_in_the_configured_organization(): void
+    public function seats_a_single_sign_on_account_in_the_organization_the_first_one_founded(): void
     {
         // Arrange
-        $handler = $this->handlerWith(self::OIDC_ORGANIZATION_ID);
-        $organizationId = OrganizationId::fromString(self::OIDC_ORGANIZATION_ID);
-
-        $this->repository->method('findByAccountId')->willReturn(null);
+        $organizationId = OrganizationId::generate();
+        $this->employeeRepository->method('findByAccountId')->willReturn(null);
         $this->organizationRepository
-            ->method('findById')
+            ->method('findSingleSignOnOrganization')
             ->willReturn(Organization::create($organizationId, 'Team', AccountId::generate()));
-
-        $savedEmployee = null;
-        $this->repository
-            ->expects($this->once())
-            ->method('save')
-            ->willReturnCallback(static function (Employee $employee) use (&$savedEmployee): void {
-                $savedEmployee = $employee;
-            });
-
-        // Act
-        $handler(new AccountMirroredMessage(
-            accountId: AccountId::generate()->asString(),
-            email: 'sso@example.com',
-            provider: 'oidc',
-        ));
-
-        // Assert
-        Assert::assertNotNull($savedEmployee);
-        Assert::assertTrue($savedEmployee->belongsTo($organizationId));
-        Assert::assertSame(RoleEnum::USER, $savedEmployee->role());
-    }
-
-    #[Test]
-    public function leaves_an_account_from_another_provider_outside_the_configured_organization(): void
-    {
-        // Arrange
-        $handler = $this->handlerWith(self::OIDC_ORGANIZATION_ID);
-
-        $this->repository->method('findByAccountId')->willReturn(null);
-        $this->organizationRepository->expects($this->never())->method('findById');
-
-        $savedEmployee = null;
-        $this->repository
-            ->expects($this->once())
-            ->method('save')
-            ->willReturnCallback(static function (Employee $employee) use (&$savedEmployee): void {
-                $savedEmployee = $employee;
-            });
-
-        // Act
-        $handler(new AccountMirroredMessage(
-            accountId: AccountId::generate()->asString(),
-            email: 'google@example.com',
-            provider: 'google',
-        ));
-
-        // Assert
-        Assert::assertNotNull($savedEmployee);
-        Assert::assertFalse($savedEmployee->isInOrganization());
-    }
-
-    #[Test]
-    public function leaves_a_single_sign_on_account_outside_any_organization_when_none_is_configured(): void
-    {
-        // Arrange
-        $this->repository->method('findByAccountId')->willReturn(null);
-        $this->organizationRepository->expects($this->never())->method('findById');
-
-        $savedEmployee = null;
-        $this->repository
-            ->expects($this->once())
-            ->method('save')
-            ->willReturnCallback(static function (Employee $employee) use (&$savedEmployee): void {
-                $savedEmployee = $employee;
-            });
 
         // Act
         ($this->handler)(new AccountMirroredMessage(
@@ -160,41 +86,67 @@ final class AccountMirroredMessageHandlerTest extends TestCase
         ));
 
         // Assert
-        Assert::assertNotNull($savedEmployee);
-        Assert::assertFalse($savedEmployee->isInOrganization());
+        Assert::assertNotNull($this->savedEmployee);
+        Assert::assertTrue($this->savedEmployee->isSingleSignOn());
+        Assert::assertTrue($this->savedEmployee->belongsTo($organizationId));
+        Assert::assertSame(RoleEnum::USER, $this->savedEmployee->role());
     }
 
     #[Test]
-    public function refuses_to_seat_anyone_in_a_configured_organization_that_does_not_exist(): void
+    public function leaves_the_first_single_sign_on_account_to_found_the_organization(): void
     {
         // Arrange
-        $handler = $this->handlerWith(self::OIDC_ORGANIZATION_ID);
-
-        $this->repository->method('findByAccountId')->willReturn(null);
-        $this->organizationRepository->method('findById')->willReturn(null);
-        $this->repository->expects($this->never())->method('save');
-
-        // Assert
-        $this->expectException(OrganizationNotFoundException::class);
+        $this->employeeRepository->method('findByAccountId')->willReturn(null);
+        $this->organizationRepository->method('findSingleSignOnOrganization')->willReturn(null);
 
         // Act
-        $handler(new AccountMirroredMessage(
+        ($this->handler)(new AccountMirroredMessage(
             accountId: AccountId::generate()->asString(),
-            email: 'sso@example.com',
+            email: 'first@example.com',
             provider: 'oidc',
         ));
+
+        // Assert
+        Assert::assertNotNull($this->savedEmployee);
+        Assert::assertTrue($this->savedEmployee->isSingleSignOn());
+        Assert::assertFalse($this->savedEmployee->isInOrganization());
+    }
+
+    #[Test]
+    public function marks_a_founder_who_created_the_organization_before_the_message_arrived(): void
+    {
+        // Arrange
+        $accountId = AccountId::generate();
+        $organizationId = OrganizationId::generate();
+        $founder = Employee::mirror($accountId, 'first@example.com');
+        $founder->joinOrganization($organizationId, RoleEnum::OWNER);
+
+        $this->employeeRepository->method('findByAccountId')->willReturn($founder);
+
+        // Act
+        ($this->handler)(new AccountMirroredMessage(
+            accountId: $accountId->asString(),
+            email: 'first@example.com',
+            provider: 'oidc',
+        ));
+
+        // Assert
+        Assert::assertSame($founder, $this->savedEmployee);
+        Assert::assertTrue($founder->isSingleSignOn());
+        Assert::assertTrue($founder->belongsTo($organizationId));
+        Assert::assertSame(RoleEnum::OWNER, $founder->role());
     }
 
     #[\Override]
     protected function setUp(): void
     {
-        $this->repository = $this->createMock(EmployeeRepositoryInterface::class);
-        $this->organizationRepository = $this->createMock(OrganizationRepositoryInterface::class);
-        $this->handler = $this->handlerWith('');
-    }
-
-    private function handlerWith(string $oidcOrganizationId): AccountMirroredMessageHandler
-    {
-        return new AccountMirroredMessageHandler($this->repository, $this->organizationRepository, $oidcOrganizationId);
+        $this->employeeRepository = $this->createStub(EmployeeRepositoryInterface::class);
+        $this->organizationRepository = $this->createStub(OrganizationRepositoryInterface::class);
+        $this->employeeRepository
+            ->method('save')
+            ->willReturnCallback(function (Employee $employee): void {
+                $this->savedEmployee = $employee;
+            });
+        $this->handler = new AccountMirroredMessageHandler($this->employeeRepository, $this->organizationRepository);
     }
 }
