@@ -238,7 +238,7 @@ class Account extends AggregateRoot
             $marketingConsent
         );
 
-        $account->recordThat(new AccountCreated($id, $email->asString()));
+        $account->recordThat(new AccountCreated($id, $email->asString(), OAuthProvider::LOCAL));
 
         return $account;
     }
@@ -398,7 +398,7 @@ class Account extends AggregateRoot
             $provider
         );
 
-        $account->recordThat(new AccountCreated($id, $email->asString()));
+        $account->recordThat(new AccountCreated($id, $email->asString(), $provider));
 
         return $account;
     }

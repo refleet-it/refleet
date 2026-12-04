@@ -23,6 +23,7 @@ final readonly class PublishAccountMirroredMessage implements DomainEventListene
         $this->bus->dispatch(new AccountMirroredMessage(
             accountId: $event->accountId()->asString(),
             email: $event->email(),
+            provider: $event->provider()->value,
         ));
     }
 }

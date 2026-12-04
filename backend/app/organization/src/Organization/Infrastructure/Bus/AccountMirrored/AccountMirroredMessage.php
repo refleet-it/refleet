@@ -13,6 +13,13 @@ final readonly class AccountMirroredMessage
     public function __construct(
         public string $accountId,
         public string $email,
+        // Defaulted so a message queued before the field existed still decodes after a deploy.
+        public string $provider = 'local',
     ) {
+    }
+
+    public function isFromSingleSignOn(): bool
+    {
+        return 'oidc' === $this->provider;
     }
 }
