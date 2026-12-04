@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Identity\Account\Application\DomainListener\AccountCrea
 
 use App\Fixtures\Factory\Identity\AccountFactory;
 use App\Identity\Account\Application\DomainListener\AccountCreated\LogAccountCreated;
+use App\Identity\Account\Domain\Account\Enum\OAuthProvider;
 use App\Identity\Account\Domain\Account\Event\AccountCreated;
 use App\Identity\Account\Domain\Account\ValueObject\AccountId;
 use App\Identity\Account\Domain\Account\ValueObject\Email;
@@ -38,6 +39,7 @@ final class LogAccountCreatedTest extends TestCase
         $event = new AccountCreated(
             accountId: $account->id(),
             email: $account->email(),
+            provider: OAuthProvider::LOCAL,
         );
 
         $loggedMessage = null;
@@ -73,6 +75,7 @@ final class LogAccountCreatedTest extends TestCase
         $event = new AccountCreated(
             accountId: $account->id(),
             email: $customEmail,
+            provider: OAuthProvider::LOCAL,
         );
 
         $loggedMessage = null;

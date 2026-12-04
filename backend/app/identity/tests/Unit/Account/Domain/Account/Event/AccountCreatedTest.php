@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Identity\Account\Domain\Account\Event;
 
+use App\Identity\Account\Domain\Account\Enum\OAuthProvider;
 use App\Identity\Account\Domain\Account\Event\AccountCreated;
 use App\Identity\Account\Domain\Account\ValueObject\AccountId;
 use PHPUnit\Framework\Assert;
@@ -25,10 +26,12 @@ final class AccountCreatedTest extends TestCase
         $event = new AccountCreated(
             accountId: $accountId,
             email: $email,
+            provider: OAuthProvider::LOCAL,
         );
 
         // Assert
         Assert::assertSame($accountId, $event->accountId());
         Assert::assertSame($email, $event->email());
+        Assert::assertSame(OAuthProvider::LOCAL, $event->provider());
     }
 }
