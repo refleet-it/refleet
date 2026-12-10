@@ -12,4 +12,9 @@ interface OrganizationRepositoryInterface
     public function save(Organization $organization): void;
 
     public function findById(OrganizationId $id): ?Organization;
+
+    /**
+     * The organization every single sign-on account joins: the first one founded by such an account.
+     */
+    public function findSingleSignOnOrganization(): ?Organization;
 }

@@ -14,6 +14,7 @@ final readonly class AccountMirroredMessage
     public function __construct(
         public string $accountId,
         public string $email,
+        public string $provider,
     ) {
     }
 }
