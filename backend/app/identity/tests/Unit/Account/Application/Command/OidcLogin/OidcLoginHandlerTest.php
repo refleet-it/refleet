@@ -17,6 +17,7 @@ use App\Identity\Account\Domain\Account\Exception\SelfRegistrationNotAllowedExce
 use App\Identity\Account\Domain\Account\Model\Account;
 use App\Identity\Account\Domain\Account\Policy\AccountMergingPolicy;
 use App\Identity\Account\Domain\Account\Repository\AccountRepositoryInterface;
+use App\Identity\Account\Infrastructure\Bus\AccountMirrored\AccountMirroredMessage;
 use App\Identity\Account\Infrastructure\Service\TokenGenerator;
 use App\Identity\RefreshToken\Infrastructure\Security\RefreshTokenGenerator;
 use App\Shared\Domain\ValueObject\Id;
@@ -27,6 +28,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Zenstruck\Foundry\Test\Factories;
 
 #[CoversClass(OidcLoginHandler::class)]
@@ -47,6 +50,9 @@ final class OidcLoginHandlerTest extends TestCase
     private LoggerInterface $logger;
 
     private OidcLoginHandler $handler;
+
+    /** @var list<object> */
+    private array $dispatched = [];
 
     #[Test]
     public function creates_an_account_and_records_the_subject_when_neither_is_known(): void
@@ -251,6 +257,26 @@ final class OidcLoginHandlerTest extends TestCase
         // Assert
         Assert::assertSame('jwt-returning', $result->jwtToken);
         Assert::assertSame($identityBefore, $account->oauthIdentityFor(OAuthProvider::OIDC));
+    }
+
+    #[Test]
+    public function announces_every_sign_in_so_the_organization_can_seat_the_account(): void
+    {
+        // Arrange
+        $account = AccountFactory::new(['status' => AccountStatusEnum::ACTIVE])->withoutPersisting()->create();
+        $account->linkOAuthIdentity(Id::generate(), OAuthProvider::OIDC, 'dex-subject-5');
+
+        $this->accounts->expects($this->once())->method('findByOAuthIdentity')->willReturn($account);
+        $this->tokenGenerator->expects($this->once())->method('generate')->willReturn('jwt-returning');
+
+        // Act
+        ($this->handler)(new OidcLoginCommand(email: $account->email(), subject: 'dex-subject-5'));
+
+        // Assert
+        Assert::assertEquals(
+            [new AccountMirroredMessage(accountId: $account->id()->asString(), email: $account->email(), provider: 'oidc')],
+            $this->dispatched,
+        );
     }
 
     #[Test]
@@ -481,8 +507,21 @@ final class OidcLoginHandlerTest extends TestCase
             new RefreshTokenGenerator(),
             new AccountMergingPolicy(),
             $this->logger,
+            $this->bus(),
             $allowSignup,
             $oidcAllowSignup,
         );
+    }
+
+    private function bus(): MessageBusInterface
+    {
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(function (object $message): Envelope {
+            $this->dispatched[] = $message;
+
+            return new Envelope($message);
+        });
+
+        return $bus;
     }
 }

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Organization\Organization\Infrastructure\Persistence;
 
+use App\Organization\Organization\Domain\Employee\Enum\RoleEnum;
+use App\Organization\Organization\Domain\Employee\Model\Employee;
 use App\Organization\Organization\Domain\Employee\ValueObject\AccountId;
 use App\Organization\Organization\Domain\Organization\Model\Organization;
 use App\Organization\Organization\Domain\Organization\ValueObject\OrganizationId;
+use App\Organization\Organization\Infrastructure\Persistence\DoctrineEmployeeRepository;
 use App\Organization\Organization\Infrastructure\Persistence\DoctrineOrganizationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -24,6 +27,8 @@ final class DoctrineOrganizationRepositoryTest extends KernelTestCase
     use ResetDatabase;
 
     private DoctrineOrganizationRepository $repository;
+
+    private DoctrineEmployeeRepository $employeeRepository;
 
     private EntityManagerInterface $entityManager;
 
@@ -54,6 +59,36 @@ final class DoctrineOrganizationRepositoryTest extends KernelTestCase
         Assert::assertNull($found);
     }
 
+    #[Test]
+    public function finds_the_first_organization_a_single_sign_on_account_founded(): void
+    {
+        // Arrange
+        $this->found('Password founder', singleSignOn: false);
+        $first = $this->found('First SSO founder', singleSignOn: true);
+        $this->found('Later SSO founder', singleSignOn: true);
+        $this->entityManager->clear();
+
+        // Act
+        $found = $this->repository->findSingleSignOnOrganization();
+
+        // Assert
+        Assert::assertInstanceOf(Organization::class, $found);
+        Assert::assertTrue($found->id()->equals($first));
+    }
+
+    #[Test]
+    public function finds_no_single_sign_on_organization_until_such_an_account_founds_one(): void
+    {
+        // Arrange
+        $this->found('Password founder', singleSignOn: false);
+
+        // Act
+        $found = $this->repository->findSingleSignOnOrganization();
+
+        // Assert
+        Assert::assertNull($found);
+    }
+
     #[\Override]
     protected function setUp(): void
     {
@@ -61,10 +96,27 @@ final class DoctrineOrganizationRepositoryTest extends KernelTestCase
 
         $container = self::getContainer();
         $this->repository = $container->get(DoctrineOrganizationRepository::class);
+        $this->employeeRepository = $container->get(DoctrineEmployeeRepository::class);
 
         $managerRegistry = $container->get(ManagerRegistry::class);
         $entityManager = $managerRegistry->getManagerForClass(Organization::class);
         Assert::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         $this->entityManager = $entityManager;
+    }
+
+    private function found(string $name, bool $singleSignOn): OrganizationId
+    {
+        $founder = Employee::mirror(AccountId::generate(), \strtolower(\str_replace(' ', '.', $name)).'@example.com');
+
+        if ($singleSignOn) {
+            $founder->markAsSingleSignOn();
+        }
+
+        $id = OrganizationId::generate();
+        $founder->joinOrganization($id, RoleEnum::OWNER);
+        $this->employeeRepository->save($founder);
+        $this->repository->save(Organization::create($id, $name, $founder->accountId()));
+
+        return $id;
     }
 }

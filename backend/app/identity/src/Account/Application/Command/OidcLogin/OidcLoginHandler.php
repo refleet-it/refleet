@@ -15,12 +15,14 @@ use App\Identity\Account\Domain\Account\Policy\AccountMergingPolicy;
 use App\Identity\Account\Domain\Account\Repository\AccountRepositoryInterface;
 use App\Identity\Account\Domain\Account\ValueObject\AccountId;
 use App\Identity\Account\Domain\Account\ValueObject\Email;
+use App\Identity\Account\Infrastructure\Bus\AccountMirrored\AccountMirroredMessage;
 use App\Identity\Account\Infrastructure\Service\TokenGenerator;
 use App\Identity\RefreshToken\Infrastructure\Security\RefreshTokenGenerator;
 use App\Shared\Domain\ValueObject\Id;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 #[AsMessageHandler]
 final readonly class OidcLoginHandler
@@ -33,6 +35,7 @@ final readonly class OidcLoginHandler
         private RefreshTokenGenerator $refreshTokenGenerator,
         private AccountMergingPolicy $mergingPolicy,
         private LoggerInterface $logger,
+        private MessageBusInterface $bus,
         // Same reasoning as the Google path: a provider vouching for an address says the
         // address is real, not that its owner was invited to this instance.
         #[Autowire('%env(bool:ALLOW_SIGNUP)%')]
@@ -65,6 +68,15 @@ final readonly class OidcLoginHandler
 
             throw new AccountNotActiveException();
         }
+
+        // On every sign-in, not only when the account is created, so an account that predates
+        // the organization it should join is picked up the next time its owner comes through
+        // the issuer. The organization side ignores what it already knows.
+        $this->bus->dispatch(new AccountMirroredMessage(
+            accountId: $account->id()->asString(),
+            email: $account->email(),
+            provider: OAuthProvider::OIDC->value,
+        ));
 
         $generatedRefreshToken = $this->refreshTokenGenerator->generate();
         $account->generateRefreshToken($generatedRefreshToken->hashedToken, new \DateTimeImmutable(self::REFRESH_TOKEN_EXPIRY));
