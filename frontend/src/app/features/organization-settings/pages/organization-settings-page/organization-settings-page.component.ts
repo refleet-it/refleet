@@ -23,6 +23,7 @@ import { ToastService } from '../../../../shared/services/toast.service';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { formatDateTime } from '../../../../shared/utils/format-date';
 import { PasswordInputComponent } from '../../../../shared/components/password-input/password-input.component';
+import { RunnerTokensCardComponent } from '../../components/runner-tokens-card/runner-tokens-card.component';
 import {
   ConfirmDialogComponent,
   ConfirmDialogContext,
@@ -41,6 +42,7 @@ import {
     HlmLabel,
     HlmSkeletonImports,
     PasswordInputComponent,
+    RunnerTokensCardComponent,
   ],
   templateUrl: './organization-settings-page.component.html',
 })

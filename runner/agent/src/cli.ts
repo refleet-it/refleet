@@ -8,6 +8,8 @@ import { UPDATE_EXIT_CODE } from './fleet/update.js';
 import { DEFAULT_API_URL, parseLoginArgs, runLogin } from './login.js';
 import { runnerVersion } from './version.js';
 
+const RUNNER_TOKEN_PREFIX = 'ib_rt_';
+
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -85,6 +87,11 @@ async function runWhoami(): Promise<void> {
   process.stdout.write(`API URL: ${resolved.apiUrl}\n`);
   process.stdout.write(`API key: ${resolved.apiKey.slice(0, 12)}…\n`);
   process.stdout.write(`Source:  ${sourceLabel}\n`);
+
+  if (resolved.apiKey.startsWith(RUNNER_TOKEN_PREFIX)) {
+    process.stdout.write("Organization runner token: it opens only the runner endpoints, so 'refleet run' checks it on its first heartbeat.\n");
+    return;
+  }
 
   try {
     const keys = await listApiKeys(resolved.apiUrl, resolved.apiKey);

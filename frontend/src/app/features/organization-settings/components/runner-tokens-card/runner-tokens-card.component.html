@@ -1,0 +1,102 @@
+<div hlmCard>
+  <div hlmCardHeader>
+    <p hlmCardTitle class="text-xl">Runner tokens</p>
+    <p hlmCardDescription>
+      Tokens that belong to the organization, not to anyone in it. A runner started with one keeps
+      working when people leave, and the token opens nothing but the runner endpoints. Set it as
+      <code>REFLEET_API_KEY</code>.
+    </p>
+  </div>
+  <div hlmCardContent class="flex flex-col gap-4">
+    @if (createdToken(); as created) {
+      <div class="flex flex-col gap-2 rounded-md border p-4">
+        <p class="font-medium">Copy your new runner token now</p>
+        <p class="text-muted-foreground text-sm">This is the only time it is shown.</p>
+        <div class="flex items-center gap-2">
+          <code class="bg-muted flex-1 overflow-x-auto rounded px-2 py-1 text-sm">{{
+            created.token
+          }}</code>
+          <button hlmBtn type="button" variant="outline" size="sm" (click)="copy(created.token)">
+            @if (copied()) {
+              Copied
+            } @else {
+              Copy
+            }
+          </button>
+        </div>
+        <div>
+          <button hlmBtn type="button" variant="ghost" size="sm" (click)="dismissCreated()">
+            Done
+          </button>
+        </div>
+      </div>
+    }
+
+    <form class="flex flex-wrap items-end gap-3" (ngSubmit)="create()">
+      <hlm-field class="min-w-64 flex-1">
+        <label hlmLabel for="runner-token-name">Token name</label>
+        <input
+          hlmInput
+          id="runner-token-name"
+          type="text"
+          name="runnerTokenName"
+          class="w-full"
+          placeholder="e.g. Kubernetes runners"
+          [ngModel]="newTokenName()"
+          (ngModelChange)="newTokenName.set($event)"
+        />
+      </hlm-field>
+      <button hlmBtn type="submit" [disabled]="isCreating() || !newTokenName().trim()">
+        Generate token
+      </button>
+    </form>
+
+    @if (isLoading()) {
+      <p class="text-muted-foreground text-sm">Loading…</p>
+    } @else if (tokens().length > 0) {
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-muted-foreground text-left text-xs">
+            <tr>
+              <th class="py-2 font-normal">Name</th>
+              <th class="py-2 font-normal">Token</th>
+              <th class="py-2 font-normal">Last used</th>
+              <th class="py-2 font-normal">Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (token of tokens(); track token.id) {
+              <tr class="border-t">
+                <td class="py-2">{{ token.name }}</td>
+                <td class="py-2">
+                  <code>{{ token.prefix }}&hellip;</code>
+                </td>
+                <td class="py-2">
+                  {{ token.lastUsedAt ? formatDate(token.lastUsedAt) : 'Never' }}
+                </td>
+                <td class="py-2">{{ token.revokedAt ? 'Revoked' : 'Active' }}</td>
+                <td class="py-2 text-right">
+                  @if (!token.revokedAt) {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="revokingId() === token.id"
+                      (click)="revoke(token)"
+                    >
+                      Revoke
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="text-muted-foreground text-sm">No runner tokens yet.</p>
+    }
+  </div>
+</div>

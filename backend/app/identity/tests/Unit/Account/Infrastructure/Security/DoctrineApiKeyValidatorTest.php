@@ -50,6 +50,25 @@ final class DoctrineApiKeyValidatorTest extends TestCase
     }
 
     #[Test]
+    public function it_validates_a_runner_token_as_its_organization(): void
+    {
+        // Arrange
+        $apiKey = ApiKey::createForOrganization(ApiKeyId::generate(), 'organization-id', 'Kubernetes', 'ib_rt_abcd12', \hash('sha256', 'ib_rt_the-plain-token'));
+        $this->repository->method('findByHashedSecret')->willReturn($apiKey);
+        $this->repository->expects($this->once())->method('save')->with($apiKey);
+
+        // Act
+        $validated = $this->validator->validate('ib_rt_the-plain-token');
+
+        // Assert
+        Assert::assertNotNull($validated);
+        Assert::assertSame('organization-id', $validated->organizationId);
+        Assert::assertNull($validated->accountId);
+        Assert::assertNull($validated->email);
+        Assert::assertSame([], $validated->symfonyRoles);
+    }
+
+    #[Test]
     public function it_returns_null_for_a_revoked_key(): void
     {
         // Arrange

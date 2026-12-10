@@ -40,7 +40,7 @@ final readonly class HttpApiKeyValidator implements ApiKeyValidatorInterface
             return null;
         }
 
-        /** @var array{apiKeyId: string, accountId: string, email: string, symfonyRoles: string[]} $data */
+        /** @var array{apiKeyId: string, accountId: ?string, email: ?string, symfonyRoles: string[], organizationId?: ?string} $data */
         $data = $response;
 
         return new ValidatedApiKey(
@@ -48,6 +48,7 @@ final readonly class HttpApiKeyValidator implements ApiKeyValidatorInterface
             accountId: $data['accountId'],
             email: $data['email'],
             symfonyRoles: $data['symfonyRoles'],
+            organizationId: $data['organizationId'] ?? null,
         );
     }
 }

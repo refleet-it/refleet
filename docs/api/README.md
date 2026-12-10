@@ -43,6 +43,19 @@ DELETE /api/identity/api-keys/{apiKeyId}
 
 Creating one requires a signed-in session; using one does not. This is how a runner authenticates.
 
+### Runner tokens
+
+```http
+POST   /api/identity/runner-tokens                   # create — returns the token once
+GET    /api/identity/runner-tokens                   # list
+DELETE /api/identity/runner-tokens/{runnerTokenId}   # revoke
+```
+
+An API key that belongs to an organization instead of an account; only the organization owner
+manages them. It authenticates as that organization and only on the runner endpoints
+(`/api/runner/heartbeat`, `/api/runner/jobs/claim`, `/api/runner/jobs/{jobId}/report`,
+`/api/runner/gitlab-credentials`); anywhere else it is rejected with 401.
+
 ### CLI login
 
 `refleet login` never sees a password. It follows the OAuth device-flow shape:

@@ -19,4 +19,9 @@ interface ApiKeyRepositoryInterface
      * @return ApiKey[]
      */
     public function findAllByAccountId(string $accountId): array;
+
+    /**
+     * @return ApiKey[]
+     */
+    public function findAllByOrganizationId(string $organizationId): array;
 }

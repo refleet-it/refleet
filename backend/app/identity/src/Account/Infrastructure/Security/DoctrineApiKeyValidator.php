@@ -25,13 +25,24 @@ final readonly class DoctrineApiKeyValidator implements ApiKeyValidatorInterface
         }
 
         $account = $apiKey->account();
+        $organizationId = $apiKey->organizationId();
 
-        if (!$account->isActive()) {
+        if (null === $organizationId && (null === $account || !$account->isActive())) {
             return null;
         }
 
         $apiKey->touchLastUsed();
         $this->apiKeyRepository->save($apiKey);
+
+        if (null === $account) {
+            return new ValidatedApiKey(
+                apiKeyId: $apiKey->id()->asString(),
+                accountId: null,
+                email: null,
+                symfonyRoles: [],
+                organizationId: $organizationId,
+            );
+        }
 
         return new ValidatedApiKey(
             apiKeyId: $apiKey->id()->asString(),

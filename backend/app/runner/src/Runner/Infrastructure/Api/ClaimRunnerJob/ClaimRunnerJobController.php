@@ -6,8 +6,8 @@ namespace App\Runner\Runner\Infrastructure\Api\ClaimRunnerJob;
 
 use App\Runner\Runner\Application\Command\ClaimRunnerJob\ClaimedRunnerJob;
 use App\Runner\Runner\Application\Command\ClaimRunnerJob\ClaimRunnerJobCommand;
-use App\Shared\Domain\Service\OrganizationContextProviderInterface;
-use App\Shared\Domain\User\AccountUser;
+use App\Shared\Domain\User\AuthenticatedUser;
+use App\Shared\Infrastructure\Security\RunnerOrganizationResolver;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,7 +32,7 @@ final readonly class ClaimRunnerJobController
 {
     public function __construct(
         private MessageBusInterface $bus,
-        private OrganizationContextProviderInterface $organizationContext,
+        private RunnerOrganizationResolver $runnerOrganization,
     ) {
     }
 
@@ -40,13 +40,13 @@ final readonly class ClaimRunnerJobController
         #[MapRequestPayload]
         ClaimRunnerJobRequest $payload,
         #[CurrentUser]
-        AccountUser $user,
+        AuthenticatedUser $user,
     ): JsonResponse {
-        $organization = $this->organizationContext->requireForAccount($user->getUserId());
+        $organizationId = $this->runnerOrganization->organizationIdOf($user);
 
         $handledStamp = $this->bus->dispatch(new ClaimRunnerJobCommand(
             runnerId: $payload->runnerId,
-            organizationId: $organization->id,
+            organizationId: $organizationId,
             supportedKinds: $payload->supportedKinds,
             supportedModes: $payload->supportedModes,
             supportedEngines: $payload->supportedEngines,
