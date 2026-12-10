@@ -6,8 +6,9 @@ namespace App\Runner\Runner\Infrastructure\Api\HeartbeatRunner;
 
 use App\Runner\Runner\Application\Command\HeartbeatRunner\HeartbeatedRunner;
 use App\Runner\Runner\Application\Command\HeartbeatRunner\HeartbeatRunnerCommand;
-use App\Shared\Domain\Service\OrganizationContextProviderInterface;
 use App\Shared\Domain\User\AccountUser;
+use App\Shared\Domain\User\AuthenticatedUser;
+use App\Shared\Infrastructure\Security\RunnerOrganizationResolver;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +20,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 #[Route('/runner/heartbeat', name: 'runner_heartbeat', methods: ['POST'])]
 #[OA\Post(
-    description: 'Register the runner (on its first call) or refresh its last-seen heartbeat, for the calling organization (resolved from the API key used to authenticate). The answer carries the newest published runner version, whether this runner is behind it, and — once — whether an update was requested from the dashboard.',
+    description: 'Register the runner (on its first call) or refresh its last-seen heartbeat, for the calling organization (the one a runner token was issued to, or the one the owner of a personal API key belongs to). The answer carries the newest published runner version, whether this runner is behind it, and — once — whether an update was requested from the dashboard.',
     summary: 'Heartbeat Runner',
     tags: ['Runner'],
     responses: [
@@ -31,7 +32,7 @@ final readonly class HeartbeatRunnerController
 {
     public function __construct(
         private MessageBusInterface $bus,
-        private OrganizationContextProviderInterface $organizationContext,
+        private RunnerOrganizationResolver $runnerOrganization,
     ) {
     }
 
@@ -39,14 +40,15 @@ final readonly class HeartbeatRunnerController
         #[MapRequestPayload]
         HeartbeatRunnerRequest $payload,
         #[CurrentUser]
-        AccountUser $user,
+        AuthenticatedUser $user,
     ): JsonResponse {
-        $organization = $this->organizationContext->requireForAccount($user->getUserId());
+        $organizationId = $this->runnerOrganization->organizationIdOf($user);
 
         $handledStamp = $this->bus->dispatch(new HeartbeatRunnerCommand(
-            organizationId: $organization->id,
+            organizationId: $organizationId,
             name: $payload->name,
-            apiKeyId: $user->getApiKeyId(),
+            // Archiving a runner revokes its key; a runner token is shared by the whole organization.
+            apiKeyId: $user instanceof AccountUser ? $user->getApiKeyId() : null,
             supportedEngines: $payload->supportedEngines,
             supportedModels: $payload->supportedModels,
             usage: $payload->usage?->toArray(),

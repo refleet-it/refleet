@@ -32,6 +32,10 @@ services:
     App\Shared\Domain\Service\ApiKeyValidatorInterface:
         alias: App\Identity\Account\Infrastructure\Security\DoctrineApiKeyValidator
 
+    # Ports owned by other contexts — HTTP-backed adapters, see App\Shared\Infrastructure\Http\Internal\.
+    App\Shared\Domain\Service\OrganizationContextProviderInterface:
+        alias: App\Shared\Infrastructure\Http\Internal\HttpOrganizationContextProvider
+
     # Ports owned by this context and consumed inside it
     App\Identity\Account\Domain\Account\Service\OidcClientInterface:
         alias: App\Identity\Account\Infrastructure\Service\OidcClient

@@ -13,7 +13,7 @@ and the npm package run exactly that code; the image only adds the two agent CLI
 Every runner needs two values:
 
 - `REFLEET_API_URL` — e.g. `https://api.refleet.it/api`, which is what `login` defaults to
-- `REFLEET_API_KEY` — an API key created through `POST /api/identity/api-keys`
+- `REFLEET_API_KEY` — a runner token of your organization, or your own API key
 
 There are two ways to supply them, and the runner prefers the first:
 
@@ -28,6 +28,17 @@ There are two ways to supply them, and the runner prefers the first:
    it at another instance, e.g. `--api-url http://localhost/api` for a local stack;
    `--no-browser` only prints the link, for SSH sessions and machines without a desktop — open
    it from any device that is signed in.
+
+For anything that runs unattended, use a **runner token**: the organization owner generates one
+under **Settings → Runner tokens** (`POST /api/identity/runner-tokens`). It belongs to the
+organization rather than to a person, so the runner keeps working when its creator leaves, and it
+opens only the runner endpoints — heartbeat, claim, report and the GitLab credentials — not the
+rest of the API. Every runner started with it joins that organization. Revoking it stops all of
+them; archiving one of them in the dashboard does not revoke a token the others still use, so stop
+the process too. Runner tokens start with `ib_rt_`.
+
+A personal API key (`POST /api/identity/api-keys`, or what `refleet login` stores) works as well
+and acts as you: the runner joins your organization and stops when your account does.
 
 It additionally needs `ANTHROPIC_API_KEY`, `KIRO_API_KEY`, or both — it registers whichever agents
 it can actually detect and use at startup.

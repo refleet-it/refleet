@@ -53,4 +53,13 @@ final readonly class DoctrineApiKeyRepository implements ApiKeyRepositoryInterfa
 
         return $result;
     }
+
+    /**
+     * @return ApiKey[]
+     */
+    #[\Override]
+    public function findAllByOrganizationId(string $organizationId): array
+    {
+        return $this->em->getRepository(ApiKey::class)->findBy(['organizationId' => $organizationId], ['createdAt' => 'DESC']);
+    }
 }

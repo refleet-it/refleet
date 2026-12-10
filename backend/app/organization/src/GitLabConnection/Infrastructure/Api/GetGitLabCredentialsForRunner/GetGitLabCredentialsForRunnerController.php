@@ -7,8 +7,10 @@ namespace App\Organization\GitLabConnection\Infrastructure\Api\GetGitLabCredenti
 use App\Organization\GitLabConnection\Application\Query\GetGitLabCredentialsForRunner\GetGitLabCredentialsForRunnerQuery;
 use App\Organization\GitLabConnection\Application\Query\GetGitLabCredentialsForRunner\GitLabRunnerCredentials;
 use App\Organization\GitLabConnection\Domain\Connection\Exception\GitLabCredentialsRequireApiKeyException;
-use App\Shared\Domain\Service\OrganizationContextProviderInterface;
 use App\Shared\Domain\User\AccountUser;
+use App\Shared\Domain\User\AuthenticatedUser;
+use App\Shared\Domain\User\RunnerUser;
+use App\Shared\Infrastructure\Security\RunnerOrganizationResolver;
 use OpenApi\Attributes as OA;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -34,23 +36,23 @@ final readonly class GetGitLabCredentialsForRunnerController
 {
     public function __construct(
         private MessageBusInterface $bus,
-        private OrganizationContextProviderInterface $organizationContext,
+        private RunnerOrganizationResolver $runnerOrganization,
         private LoggerInterface $logger,
     ) {
     }
 
     public function __invoke(
         #[CurrentUser]
-        AccountUser $user,
+        AuthenticatedUser $user,
     ): JsonResponse {
-        if (null === $user->getApiKeyId()) {
+        if (!$user instanceof RunnerUser && (!$user instanceof AccountUser || null === $user->getApiKeyId())) {
             throw new GitLabCredentialsRequireApiKeyException();
         }
 
-        $organization = $this->organizationContext->requireForAccount($user->getUserId());
+        $organizationId = $this->runnerOrganization->organizationIdOf($user);
 
         $handledStamp = $this->bus->dispatch(new GetGitLabCredentialsForRunnerQuery(
-            organizationId: $organization->id,
+            organizationId: $organizationId,
         ))->last(HandledStamp::class);
 
         /** @var GitLabRunnerCredentials $credentials */
@@ -59,8 +61,8 @@ final readonly class GetGitLabCredentialsForRunnerController
         // The one place the group token leaves the backend in plaintext: if it ever turns up
         // where it should not, this is the trail back to the API key that fetched it.
         $this->logger->info('GitLab access token handed to a runner', [
-            'organizationId' => $organization->id,
-            'accountId' => $user->getUserId()->asString(),
+            'organizationId' => $organizationId,
+            'accountId' => $user instanceof AccountUser ? $user->getUserId()->asString() : null,
             'apiKeyId' => $user->getApiKeyId(),
         ]);
 

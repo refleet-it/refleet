@@ -6,6 +6,7 @@ namespace App\Shared\Infrastructure\Security;
 
 use App\Shared\Domain\Service\ApiKeyValidatorInterface;
 use App\Shared\Domain\User\AccountUser;
+use App\Shared\Domain\User\RunnerUser;
 use App\Shared\Domain\User\UserId;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,6 +31,14 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
 final class ApiKeyAuthenticator extends AbstractAuthenticator
 {
     public const string PREFIX = 'ib_';
+
+    /** The only routes an organization's runner token opens. */
+    public const array RUNNER_ROUTES = [
+        'runner_heartbeat',
+        'runner_job_claim',
+        'runner_job_report',
+        'runner_gitlab_credentials',
+    ];
 
     public function __construct(
         private readonly ApiKeyValidatorInterface $apiKeyValidator,
@@ -56,12 +65,29 @@ final class ApiKeyAuthenticator extends AbstractAuthenticator
             throw new CustomUserMessageAuthenticationException('Invalid or revoked API key');
         }
 
+        if (null !== $validated->organizationId) {
+            if (!\in_array($request->attributes->get('_route'), self::RUNNER_ROUTES, true)) {
+                throw new CustomUserMessageAuthenticationException('A runner token only works on the runner endpoints');
+            }
+
+            $runner = new RunnerUser($validated->organizationId, $validated->apiKeyId);
+
+            return new SelfValidatingPassport(new UserBadge($runner->getUserIdentifier(), static fn () => $runner));
+        }
+
+        if (null === $validated->accountId || null === $validated->email) {
+            throw new CustomUserMessageAuthenticationException('Invalid or revoked API key');
+        }
+
+        $email = $validated->email;
+        $accountId = $validated->accountId;
+
         return new SelfValidatingPassport(
-            new UserBadge($validated->email, static fn () => new AccountUser(
-                $validated->email,
+            new UserBadge($email, static fn () => new AccountUser(
+                $email,
                 $validated->symfonyRoles,
                 null,
-                UserId::fromString($validated->accountId),
+                UserId::fromString($accountId),
                 apiKeyId: $validated->apiKeyId,
             ))
         );

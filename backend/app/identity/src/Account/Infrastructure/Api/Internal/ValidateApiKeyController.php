@@ -46,6 +46,7 @@ final readonly class ValidateApiKeyController
             'accountId' => $validated->accountId,
             'email' => $validated->email,
             'symfonyRoles' => $validated->symfonyRoles,
+            'organizationId' => $validated->organizationId,
         ]);
     }
 }

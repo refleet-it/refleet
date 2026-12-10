@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Shared\Infrastructure\Security;
 
 use App\Shared\Domain\Service\ApiKeyValidatorInterface;
 use App\Shared\Domain\User\AccountUser;
+use App\Shared\Domain\User\RunnerUser;
 use App\Shared\Domain\ValueObject\ValidatedApiKey;
 use App\Shared\Infrastructure\Security\ApiKeyAuthenticator;
 use PHPUnit\Framework\Assert;
@@ -71,6 +72,53 @@ final class ApiKeyAuthenticatorTest extends TestCase
 
         // Act
         $this->authenticator->authenticate($this->requestWithAuthHeader('Bearer ib_unknown-token'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    #[Test]
+    public function it_resolves_a_runner_token_on_a_runner_route_to_its_organization(): void
+    {
+        // Arrange
+        $this->validator->method('validate')->willReturn(new ValidatedApiKey(
+            apiKeyId: 'runner-token-id',
+            accountId: null,
+            email: null,
+            symfonyRoles: [],
+            organizationId: 'organization-id',
+        ));
+        $request = $this->requestWithAuthHeader('Bearer ib_rt_the-plain-token');
+        $request->attributes->set('_route', 'runner_heartbeat');
+
+        // Act
+        $user = $this->authenticator->authenticate($request)->getUser();
+
+        // Assert
+        Assert::assertInstanceOf(RunnerUser::class, $user);
+        Assert::assertSame('organization-id', $user->getOrganizationId());
+        Assert::assertSame('runner-token-id', $user->getApiKeyId());
+        Assert::assertSame([RunnerUser::ROLE], $user->getRoles());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    #[Test]
+    public function it_rejects_a_runner_token_anywhere_but_the_runner_routes(): void
+    {
+        // Arrange
+        $this->validator->method('validate')->willReturn(new ValidatedApiKey(
+            apiKeyId: 'runner-token-id',
+            accountId: null,
+            email: null,
+            symfonyRoles: [],
+            organizationId: 'organization-id',
+        ));
+        $request = $this->requestWithAuthHeader('Bearer ib_rt_the-plain-token');
+        $request->attributes->set('_route', 'api_key_list');
+
+        // Assert
+        $this->expectException(AuthenticationException::class);
+
+        // Act
+        $this->authenticator->authenticate($request);
     }
 
     #[\Override]

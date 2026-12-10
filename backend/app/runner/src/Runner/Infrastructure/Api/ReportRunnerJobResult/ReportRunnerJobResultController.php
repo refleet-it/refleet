@@ -6,9 +6,9 @@ namespace App\Runner\Runner\Infrastructure\Api\ReportRunnerJobResult;
 
 use App\Runner\Runner\Application\Command\ReportRunnerJobResult\ReportedRunnerJobResult;
 use App\Runner\Runner\Application\Command\ReportRunnerJobResult\ReportRunnerJobResultCommand;
-use App\Shared\Domain\Service\OrganizationContextProviderInterface;
-use App\Shared\Domain\User\AccountUser;
+use App\Shared\Domain\User\AuthenticatedUser;
 use App\Shared\Infrastructure\Http\Routing\Requirements;
+use App\Shared\Infrastructure\Security\RunnerOrganizationResolver;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,7 +36,7 @@ final readonly class ReportRunnerJobResultController
 {
     public function __construct(
         private MessageBusInterface $bus,
-        private OrganizationContextProviderInterface $organizationContext,
+        private RunnerOrganizationResolver $runnerOrganization,
     ) {
     }
 
@@ -45,14 +45,14 @@ final readonly class ReportRunnerJobResultController
         #[MapRequestPayload]
         ReportRunnerJobResultRequest $payload,
         #[CurrentUser]
-        AccountUser $user,
+        AuthenticatedUser $user,
     ): JsonResponse {
-        $organization = $this->organizationContext->requireForAccount($user->getUserId());
+        $organizationId = $this->runnerOrganization->organizationIdOf($user);
 
         $handledStamp = $this->bus->dispatch(new ReportRunnerJobResultCommand(
             jobId: $jobId,
             runnerId: $payload->runnerId,
-            organizationId: $organization->id,
+            organizationId: $organizationId,
             outcome: $payload->outcome,
             summary: $payload->summary,
             details: $payload->details,

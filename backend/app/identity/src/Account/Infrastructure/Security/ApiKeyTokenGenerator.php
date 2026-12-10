@@ -16,13 +16,15 @@ final readonly class ApiKeyTokenGenerator
 {
     public const string PREFIX = ApiKeyAuthenticator::PREFIX;
 
+    public const string RUNNER_TOKEN_PREFIX = ApiKeyAuthenticator::PREFIX.'rt_';
+
     private const int SECRET_BYTES = 24;
 
     private const int DISPLAY_PREFIX_LENGTH = 12;
 
-    public function generate(): GeneratedApiKeyToken
+    public function generate(string $prefix = self::PREFIX): GeneratedApiKeyToken
     {
-        $plainToken = self::PREFIX.\bin2hex(\random_bytes(self::SECRET_BYTES));
+        $plainToken = $prefix.\bin2hex(\random_bytes(self::SECRET_BYTES));
 
         return new GeneratedApiKeyToken(
             plainToken: $plainToken,
