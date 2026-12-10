@@ -102,8 +102,9 @@
                         track parameter.name;
                         let last = $last
                       ) {
-                        <code class="text-xs">{{ '{{' + parameter.name + '}}' }}</code
-                        >{{ last ? '' : ', ' }}
+                        <code class="text-xs">{{ '{{' + parameter.name + '}}' }}</code>{{
+                          last ? '' : ', '
+                        }}
                       }
                     } @else {
                       —
